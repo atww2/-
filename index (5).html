@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<meta name="theme-color" content="#EEF2FF"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="description" content="Интерактивный угломер и тригонометрический калькулятор"/>
+<title>Угломер</title>
+<style>
+/* ════════════════════════════════
+   DESIGN TOKENS
+════════════════════════════════ */
+:root{
+  --bg:#EEF2FF;
+  --surface:rgba(255,255,255,0.88);
+  --surface-solid:#FFFFFF;
+  --border:rgba(196,208,255,0.68);
+  --border-solid:#D4DCFF;
+  --ac:#4A6CF7;
+  --ac2:#7B5EA7;
+  --rose:#E85D75;
+  --txt:#1A1D2E;
+  --txt2:#5B6280;
+  --txt3:#9CA3AF;
+  --shadow:0 6px 24px rgba(74,108,247,0.11);
+  --shadow-sm:0 2px 8px rgba(74,108,247,0.08);
+  --r:16px;
+  --r2:10px;
+  --r3:7px;
+  --tr:.17s cubic-bezier(.4,0,.2,1);
+  --ac-rgb:74,108,247;
+}
+/* ════════════════════════════════
+   RESET & BASE
+════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{
+  min-height:100vh;
+  background:var(--bg);
+  background-image:
+    radial-gradient(ellipse at 12% 6%, rgba(160,192,255,.36) 0%,transparent 50%),
+    radial-gradient(ellipse at 88% 92%,rgba(192,164,255,.30) 0%,transparent 50%);
+  font-family:system-ui,-apple-system,'Segoe UI',sans-serif;
+  color:var(--txt);
+  display:flex;flex-direction:column;align-items:center;
+  padding:8px 8px 32px;
+  gap:8px;
+}
+/* ════════════════════════════════
+   HEADER
+════════════════════════════════ */
+header{
+  width:100%;max-width:660px;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  flex-shrink:0;
+}
+.logo-wrap{display:flex;align-items:center;gap:8px}
+.logo{
+  width:34px;height:34px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--ac),var(--ac2));
+  border-radius:10px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 3px 10px rgba(74,108,247,.30);
+}
+.logo svg{width:18px;height:18px}
+header h1{font-family:Georgia,serif;font-size:1.1rem;font-weight:700;letter-spacing:-.02em;color:var(--txt)}
+.hdr-btns{display:flex;gap:5px;flex-shrink:0}
+.hdr-btn{
+  padding:5px 10px;border-radius:var(--r3);font-size:.71rem;font-weight:600;
+  cursor:pointer;border:1.5px solid rgba(var(--ac-rgb),.22);
+  background:rgba(var(--ac-rgb),.07);color:var(--ac);
+  transition:background var(--tr),transform .1s;
+  -webkit-tap-highlight-color:transparent;white-space:nowrap;
+}
+.hdr-btn:hover{background:rgba(var(--ac-rgb),.14)}
+.hdr-btn:active{transform:scale(.91)}
+.hdr-btn.active{background:var(--ac);color:#fff;border-color:var(--ac)}
+/* ════════════════════════════════
+   CARD  (shared surface style)
+════════════════════════════════ */
+.card{
+  width:100%;max-width:660px;
+  background:var(--surface);
+  backdrop-filter:blur(18px) saturate(1.4);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  border:1.5px solid var(--border);
+  border-radius:var(--r);
+  box-shadow:var(--shadow);
+  overflow:hidden;flex-shrink:0;
+}
+/* ════════════════════════════════
+   CANVAS
+════════════════════════════════ */
+.canvas-wrap{
+  position:relative;
+  background:linear-gradient(148deg,#f3f8ff 0%,#e4ecff 100%);
+  border-bottom:1.5px solid var(--border);
+  touch-action:none;user-select:none;-webkit-user-select:none;
+  cursor:crosshair;
+}
+#canvas{
+  display:block;position:absolute;top:0;left:0;
+  width:100%!important;height:100%!important;
+}
+.drag-hint{
+  position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+  font-size:.61rem;color:var(--txt3);pointer-events:none;
+  white-space:nowrap;opacity:1;transition:opacity 1s;z-index:2;
+}
+.drag-hint.gone{opacity:0}
+/* ════════════════════════════════
+   ANGLE INFO ROW
+════════════════════════════════ */
+.angle-row{
+  display:flex;align-items:flex-start;justify-content:space-between;
+  flex-wrap:wrap;gap:8px;padding:12px 14px 10px;
+}
+.angle-val{
+  font-family:Georgia,serif;font-size:2.3rem;font-weight:700;
+  letter-spacing:-.04em;line-height:1;
+  background:linear-gradient(120deg,var(--ac) 20%,var(--ac2) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.angle-type{font-size:.78rem;color:var(--txt2);margin-top:2px}
+.math-line{
+  font-family:'Courier New',monospace;font-size:.76rem;color:var(--ac);margin-top:3px;
+  opacity:0;max-height:0;overflow:hidden;
+  transition:opacity var(--tr),max-height var(--tr);
+}
+.math-line.on{opacity:1;max-height:2em}
+.badge{
+  display:inline-flex;align-items:center;gap:4px;
+  margin-top:6px;padding:3px 9px;border-radius:99px;
+  font-size:.65rem;font-weight:600;letter-spacing:.03em;
+  transition:background var(--tr),color var(--tr);
+}
+.badge::before{content:'';width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.7}
+.b-zero    {background:#F3F4F6;color:#6B7280}
+.b-acute   {background:#FEF3C7;color:#B45309}
+.b-right   {background:#D1FAE5;color:#047857}
+.b-obtuse  {background:#EDE9FE;color:#6D28D9}
+.b-straight{background:#DBEAFE;color:#1D4ED8}
+.b-reflex  {background:#FFE4E6;color:#BE123C}
+.b-full    {background:#FCE7F3;color:#9D174D}
+/* trig chips */
+.trig-vals{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tv{
+  font-size:.65rem;padding:2px 7px;border-radius:5px;
+  background:rgba(var(--ac-rgb),.07);color:var(--txt2);
+  font-family:'Courier New',monospace;
+}
+.tv b{color:var(--txt);font-weight:700}
+/* quick angle buttons */
+.quick-row{display:flex;flex-wrap:wrap;gap:4px;align-self:flex-start}
+.qa{
+  padding:5px 9px;
+  background:rgba(var(--ac-rgb),.08);
+  border:1.5px solid rgba(var(--ac-rgb),.18);
+  border-radius:var(--r2);
+  font-size:.71rem;font-weight:600;color:var(--ac);cursor:pointer;
+  transition:background var(--tr),transform .1s;
+  -webkit-tap-highlight-color:transparent;
+}
+.qa:hover{background:rgba(var(--ac-rgb),.16);box-shadow:var(--shadow-sm)}
+.qa:active{transform:scale(.90)}
+/* ════════════════════════════════
+   DIVIDER
+════════════════════════════════ */
+.divider{height:1.5px;background:var(--border);margin:0 12px}
+/* ════════════════════════════════
+   CONTROLS (toggles)
+════════════════════════════════ */
+.controls{padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.toggle-label{font-size:.77rem;color:var(--txt);font-weight:500;flex:1;line-height:1.3}
+.toggle-label small{display:block;font-size:.63rem;color:var(--txt3);font-weight:400}
+.sw{position:relative;width:40px;height:22px;flex-shrink:0}
+.sw input{opacity:0;width:0;height:0}
+.sw-track{
+  position:absolute;inset:0;border-radius:99px;
+  background:var(--border-solid);cursor:pointer;
+  transition:background var(--tr);
+}
+.sw input:checked+.sw-track{background:var(--ac)}
+.sw-knob{
+  position:absolute;top:2px;left:2px;
+  width:18px;height:18px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.17);
+  transition:transform var(--tr);pointer-events:none;
+}
+.sw input:checked~.sw-knob{transform:translateX(18px)}
+/* ════════════════════════════════
+   PANELS  (same surface as card)
+════════════════════════════════ */
+.panel{
+  width:100%;max-width:660px;
+  background:var(--surface);
+  backdrop-filter:blur(18px) saturate(1.4);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  border:1.5px solid var(--border);
+  border-radius:var(--r);
+  box-shadow:var(--shadow);
+  overflow:hidden;display:none;flex-shrink:0;
+}
+.panel.open{display:block}
+.panel-head{
+  padding:10px 14px;
+  border-bottom:1.5px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(var(--ac-rgb),.03);
+}
+.panel-head h2{font-size:.88rem;font-weight:700;color:var(--txt)}
+.panel-close{
+  width:26px;height:26px;border-radius:50%;border:none;cursor:pointer;
+  background:rgba(var(--ac-rgb),.09);color:var(--ac);
+  font-size:.85rem;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+  transition:background var(--tr);-webkit-tap-highlight-color:transparent;
+}
+.panel-close:hover{background:rgba(var(--ac-rgb),.18)}
+/* ════════════════════════════════
+   FORMULA TABLE
+════════════════════════════════ */
+.ftable-wrap{
+  overflow-x:auto;padding:10px 12px 14px;
+  -webkit-overflow-scrolling:touch;
+}
+.ftable{border-collapse:collapse;width:100%;font-size:.68rem;min-width:460px}
+.ftable th{
+  background:rgba(var(--ac-rgb),.07);color:var(--ac);
+  padding:5px 7px;text-align:center;font-weight:600;font-size:.65rem;
+  border-bottom:1.5px solid rgba(var(--ac-rgb),.14);
+}
+.ftable td{
+  padding:4px 6px;text-align:center;
+  border-bottom:1px solid rgba(var(--ac-rgb),.06);
+  color:var(--txt2);font-family:'Courier New',monospace;white-space:nowrap;
+}
+.ftable tr:hover td{background:rgba(var(--ac-rgb),.035)}
+.ftable td:first-child{font-family:system-ui;font-weight:600;color:var(--txt)}
+.ftable td:nth-child(2){font-family:system-ui;font-size:.64rem;color:var(--txt2)}
+.special{color:var(--ac)!important;font-weight:700}
+/* ════════════════════════════════
+   CALCULATOR
+════════════════════════════════ */
+.calc-body{padding:12px 14px 16px;display:flex;flex-direction:column;gap:10px}
+.calc-tabs{display:flex;gap:4px;flex-wrap:wrap}
+.ctab{
+  padding:4px 11px;border-radius:var(--r3);font-size:.70rem;font-weight:600;cursor:pointer;
+  border:1.5px solid rgba(var(--ac-rgb),.20);background:transparent;color:var(--ac);
+  transition:background var(--tr),color var(--tr);
+  -webkit-tap-highlight-color:transparent;
+}
+.ctab.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.calc-section{display:none;flex-direction:column;gap:9px}
+.calc-section.on{display:flex}
+/* mode toggle inside calc */
+.mode-toggle{
+  display:flex;border-radius:var(--r2);overflow:hidden;
+  border:1.5px solid rgba(var(--ac-rgb),.18);
+  background:rgba(var(--ac-rgb),.05);
+  flex-shrink:0;
+}
+.mtab{
+  flex:1;padding:5px 8px;font-size:.68rem;font-weight:600;cursor:pointer;
+  border:none;background:transparent;color:var(--ac);
+  transition:background var(--tr),color var(--tr);
+  -webkit-tap-highlight-color:transparent;text-align:center;
+}
+.mtab.on{background:var(--ac);color:#fff}
+.mode-sec{display:none;flex-direction:column;gap:8px}
+.mode-sec.on{display:flex}
+.field-row{display:flex;gap:7px;align-items:flex-end;flex-wrap:wrap}
+.field-group{display:flex;flex-direction:column;gap:3px;flex:1;min-width:88px}
+.field-group label{font-size:.66rem;color:var(--txt3);font-weight:500}
+.finput{
+  width:100%;padding:7px 10px;
+  border:1.5px solid rgba(var(--ac-rgb),.22);border-radius:var(--r3);
+  font-size:.86rem;font-family:'Courier New',monospace;
+  background:var(--surface-solid);color:var(--txt);outline:none;
+  transition:border-color var(--tr);
+  -webkit-appearance:none;appearance:none;
+}
+.finput:focus{border-color:var(--ac)}
+.calc-btn{
+  padding:7px 13px;background:var(--ac);color:#fff;border:none;
+  border-radius:var(--r3);font-size:.75rem;font-weight:600;cursor:pointer;
+  transition:opacity var(--tr),transform .1s;white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;
+}
+.calc-btn:active{transform:scale(.93);opacity:.85}
+/* result box */
+.calc-result{
+  padding:9px 12px;border-radius:var(--r3);
+  background:rgba(var(--ac-rgb),.05);
+  border:1.5px solid rgba(var(--ac-rgb),.13);
+  font-size:.78rem;color:var(--txt);min-height:40px;
+  line-height:1.65;
+}
+.calc-result .cr-label{font-family:system-ui;font-size:.66rem;color:var(--txt3);font-weight:500;display:block;margin-bottom:1px}
+.calc-result .cr-val{font-family:'Courier New',monospace;color:var(--ac);font-weight:700;font-size:.86rem}
+/* rich result grid */
+.res-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;
+  font-size:.72rem;
+}
+.res-row{display:flex;justify-content:space-between;align-items:baseline;gap:4px;padding:2px 0}
+.res-key{color:var(--txt3);font-size:.65rem;font-weight:500;white-space:nowrap}
+.res-val{font-family:'Courier New',monospace;color:var(--txt);font-weight:600;font-size:.74rem}
+.res-val.hi{color:var(--ac)}
+/* mini circle */
+.mini-circle-wrap{display:flex;justify-content:center;margin-top:2px}
+#miniCanvas{display:block;border-radius:50%}
+/* ════════════════════════════════
+   FOOTER
+════════════════════════════════ */
+footer{font-size:.60rem;color:var(--txt3);text-align:center;max-width:380px;line-height:1.65;flex-shrink:0}
+/* ════════════════════════════════
+   RESPONSIVE UPGRADES
+════════════════════════════════ */
+@media(min-width:480px){
+  body{padding:14px 12px 36px;gap:11px}
+  .angle-val{font-size:2.8rem}
+  .angle-row{padding:15px 20px 13px}
+  .controls{padding:12px 20px 15px}
+  .divider{margin:0 16px}
+  .calc-body{padding:14px 18px 18px}
+  .ftable-wrap{padding:12px 16px 16px}
+  header h1{font-size:1.22rem}
+  .hdr-btn{font-size:.74rem;padding:6px 12px}
+}
+@media(min-width:640px){
+  .angle-val{font-size:3.1rem}
+  .res-grid{grid-template-columns:1fr 1fr 1fr}
+}
+</style>
+</head>
+<body>
+<!-- ══════════════ HEADER ══════════════ -->
+<header>
+  <div class="logo-wrap">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 20L20 20L4 4"/>
+        <path d="M4 20 Q10 20 13 13" stroke-dasharray="2 1.4"/>
+      </svg>
+    </div>
+    <h1>Угломер</h1>
+  </div>
+  <div class="hdr-btns">
+    <button class="hdr-btn" id="btnFormulas">Формулы</button>
+    <button class="hdr-btn" id="btnCalc">Калькулятор</button>
+  </div>
+</header>
+
+<!-- ══════════════ MAIN CARD ══════════════ -->
+<div class="card">
+  <div class="canvas-wrap" id="canvasWrap">
+    <canvas id="canvas"></canvas>
+    <div class="drag-hint" id="dragHint">✦ Тяните подвижный луч пальцем или мышью</div>
+  </div>
+
+  <div class="angle-row">
+    <div>
+      <div class="angle-val"  id="angleVal">90°</div>
+      <div class="angle-type" id="angleType">(прямой угол)</div>
+      <div class="math-line"  id="mathLine">α = 90°</div>
+      <div class="badge b-right" id="badge">Прямой угол</div>
+      <div class="trig-vals"  id="trigVals"></div>
+    </div>
+    <div class="quick-row">
+      <button class="qa" data-deg="0">0°</button>
+      <button class="qa" data-deg="90">90°</button>
+      <button class="qa" data-deg="180">180°</button>
+      <button class="qa" data-deg="360">360°</button>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="controls">
+    <div class="toggle-row">
+      <span class="toggle-label">Математическая запись<small>α = N°</small></span>
+      <label class="sw"><input type="checkbox" id="mathToggle"/><div class="sw-track"></div><div class="sw-knob"></div></label>
+    </div>
+    <div class="toggle-row">
+      <span class="toggle-label">Точность до десятых<small>42° → 42.7°</small></span>
+      <label class="sw"><input type="checkbox" id="precToggle"/><div class="sw-track"></div><div class="sw-knob"></div></label>
+    </div>
+    <div class="toggle-row">
+      <span class="toggle-label">Транспортир<small>Шкала градусов вокруг вершины</small></span>
+      <label class="sw"><input type="checkbox" id="protToggle"/><div class="sw-track"></div><div class="sw-knob"></div></label>
+    </div>
+    <div class="toggle-row">
+      <span class="toggle-label">sin / cos / tan<small>Показывать значения тригонометрических функций</small></span>
+      <label class="sw"><input type="checkbox" id="trigToggle"/><div class="sw-track"></div><div class="sw-knob"></div></label>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ FORMULA PANEL ══════════════ -->
+<div class="panel" id="panelFormulas">
+  <div class="panel-head">
+    <h2>Углы и формулы</h2>
+    <button class="panel-close" id="closeFormulas">✕</button>
+  </div>
+  <div class="ftable-wrap">
+    <table class="ftable">
+      <thead>
+        <tr>
+          <th>Угол°</th><th>Тип</th><th>Радианы</th>
+          <th>sin</th><th>cos</th><th>tan</th><th>cot</th>
+        </tr>
+      </thead>
+      <tbody id="ftbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════════ CALCULATOR PANEL ══════════════ -->
+<div class="panel" id="panelCalc">
+  <div class="panel-head">
+    <h2>Калькулятор</h2>
+    <button class="panel-close" id="closeCalc">✕</button>
+  </div>
+  <div class="calc-body">
+
+    <!-- Top-level tabs: Degrees↔Radians | Inverse Trig | Angle→Values -->
+    <div class="calc-tabs">
+      <button class="ctab on" data-tab="conv">° ↔ рад</button>
+      <button class="ctab"    data-tab="inv">arcsin/cos/tan</button>
+      <button class="ctab"    data-tab="a2v">Угол → значения</button>
+    </div>
+
+    <!-- TAB 1: Degrees ↔ Radians -->
+    <div class="calc-section on" id="tab-conv">
+      <div class="mode-toggle">
+        <button class="mtab on" data-m="d2r">° → рад</button>
+        <button class="mtab"    data-m="r2d">рад → °</button>
+      </div>
+      <div class="mode-sec on" id="m-d2r">
+        <div class="field-row">
+          <div class="field-group">
+            <label>Градусы</label>
+            <input class="finput" id="c-deg" type="number" placeholder="90" inputmode="decimal"/>
+          </div>
+          <button class="calc-btn" id="c-d2r-btn">Вычислить</button>
+        </div>
+        <div class="calc-result" id="c-d2r-res"><span class="cr-label">Результат появится здесь</span></div>
+      </div>
+      <div class="mode-sec" id="m-r2d">
+        <div class="field-row">
+          <div class="field-group">
+            <label>Радианы</label>
+            <input class="finput" id="c-rad" type="number" placeholder="1.5708" inputmode="decimal"/>
+          </div>
+          <button class="calc-btn" id="c-r2d-btn">Вычислить</button>
+        </div>
+        <div class="calc-result" id="c-r2d-res"><span class="cr-label">Результат появится здесь</span></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Inverse trig (value → angle) -->
+    <div class="calc-section" id="tab-inv">
+      <div class="field-row">
+        <div class="field-group">
+          <label>Функция</label>
+          <select class="finput" id="c-fn">
+            <option value="asin">arcsin</option>
+            <option value="acos">arccos</option>
+            <option value="atan">arctan</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>Значение</label>
+          <input class="finput" id="c-val" type="number" placeholder="0.707" inputmode="decimal"/>
+        </div>
+        <button class="calc-btn" id="c-inv-btn">→ угол</button>
+      </div>
+      <div class="calc-result" id="c-inv-res"><span class="cr-label">Результат появится здесь</span></div>
+    </div>
+
+    <!-- TAB 3: Angle → all values -->
+    <div class="calc-section" id="tab-a2v">
+      <div class="field-row">
+        <div class="field-group">
+          <label>Угол (в градусах)</label>
+          <input class="finput" id="c-ang" type="number" placeholder="45" inputmode="decimal"/>
+        </div>
+        <button class="calc-btn" id="c-ang-btn">Вычислить</button>
+      </div>
+      <div class="calc-result" id="c-ang-res"><span class="cr-label">Введите угол и нажмите «Вычислить»</span></div>
+    </div>
+
+    <!-- Mini trig circle -->
+    <div class="mini-circle-wrap">
+      <canvas id="miniCanvas"></canvas>
+    </div>
+  </div>
+</div>
+
+<footer>Нижний луч фиксирован · Верхний луч подвижный · Угол — против часовой стрелки · Открывается в браузере без установки</footer>
+
+<script>
+(function(){
+'use strict';
+/* ═══════════════════════════
+   CONSTANTS & STATE
+═══════════════════════════ */
+const TWO_PI=Math.PI*2, D2R=Math.PI/180;
+let angleRad=90*D2R, dragging=false, hinted=false;
+let showMath=false, showPrec=false, showProt=false, showTrig=false;
+let calcAngle=null;
+
+/* ═══════════════════════════
+   ELEMENTS
+═══════════════════════════ */
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+const wrap=document.getElementById('canvasWrap');
+const elVal=document.getElementById('angleVal');
+const elType=document.getElementById('angleType');
+const elMath=document.getElementById('mathLine');
+const elBadge=document.getElementById('badge');
+const elHint=document.getElementById('dragHint');
+const elTrig=document.getElementById('trigVals');
+const miniCan=document.getElementById('miniCanvas');
+const mCtx=miniCan.getContext('2d');
+
+/* ═══════════════════════════
+   FORMULA TABLE DATA
+═══════════════════════════ */
+const ANGLES=[
+  {d:0,  n:'Нулевой',    r:'0',     s:'0',    c:'1',    t:'0',    ct:'—'},
+  {d:30, n:'Острый',     r:'π/6',   s:'1/2',  c:'√3/2', t:'√3/3', ct:'√3'},
+  {d:45, n:'Острый',     r:'π/4',   s:'√2/2', c:'√2/2', t:'1',    ct:'1'},
+  {d:60, n:'Острый',     r:'π/3',   s:'√3/2', c:'1/2',  t:'√3',   ct:'√3/3'},
+  {d:90, n:'Прямой',     r:'π/2',   s:'1',    c:'0',    t:'—',    ct:'0'},
+  {d:120,n:'Тупой',      r:'2π/3',  s:'√3/2', c:'−1/2', t:'−√3',  ct:'−√3/3'},
+  {d:135,n:'Тупой',      r:'3π/4',  s:'√2/2', c:'−√2/2',t:'−1',   ct:'−1'},
+  {d:150,n:'Тупой',      r:'5π/6',  s:'1/2',  c:'−√3/2',t:'−√3/3',ct:'−√3'},
+  {d:180,n:'Развёрнутый',r:'π',     s:'0',    c:'−1',   t:'0',    ct:'—'},
+  {d:210,n:'Развёрнутый',r:'7π/6',  s:'−1/2', c:'−√3/2',t:'√3/3', ct:'√3'},
+  {d:225,n:'Развёрнутый',r:'5π/4',  s:'−√2/2',c:'−√2/2',t:'1',    ct:'1'},
+  {d:240,n:'Развёрнутый',r:'4π/3',  s:'−√3/2',c:'−1/2', t:'√3',   ct:'√3/3'},
+  {d:270,n:'Развёрнутый',r:'3π/2',  s:'−1',   c:'0',    t:'—',    ct:'0'},
+  {d:300,n:'Развёрнутый',r:'5π/3',  s:'−√3/2',c:'1/2',  t:'−√3',  ct:'−√3/3'},
+  {d:315,n:'Развёрнутый',r:'7π/4',  s:'−√2/2',c:'√2/2', t:'−1',   ct:'−1'},
+  {d:330,n:'Развёрнутый',r:'11π/6', s:'−1/2', c:'√3/2', t:'−√3/3',ct:'−√3'},
+  {d:360,n:'Полный',     r:'2π',    s:'0',    c:'1',    t:'0',    ct:'—'},
+];
+(function(){
+  const tb=document.getElementById('ftbody');
+  ANGLES.forEach(a=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${a.d}°</td><td>${a.n}</td><td class="special">${a.r}</td>`+
+      `<td>${a.s}</td><td>${a.c}</td><td>${a.t}</td><td>${a.ct}</td>`;
+    tb.appendChild(tr);
+  });
+})();
+
+/* ═══════════════════════════
+   HELPERS
+═══════════════════════════ */
+function classify(deg){
+  const d=Math.round(deg*10)/10;
+  if(d===0)          return{label:'Нулевой угол',    type:'нулевой угол',    key:'zero'    };
+  if(d>0&&d<90)     return{label:'Острый угол',     type:'острый угол',     key:'acute'   };
+  if(d===90)         return{label:'Прямой угол',     type:'прямой угол',     key:'right'   };
+  if(d>90&&d<180)   return{label:'Тупой угол',      type:'тупой угол',      key:'obtuse'  };
+  if(d===180)        return{label:'Развёрнутый угол',type:'развёрнутый угол',key:'straight'};
+  if(d>180&&d<360)  return{label:'Развёрнутый угол',type:'развёрнутый угол',key:'reflex'  };
+  return                   {label:'Полный угол',     type:'полный угол',     key:'full'    };
+}
+function quadrant(deg){
+  const d=((deg%360)+360)%360;
+  if(d===0||d===90||d===180||d===270||d===360)return'На оси';
+  if(d<90)return'I четверть';
+  if(d<180)return'II четверть';
+  if(d<270)return'III четверть';
+  return'IV четверть';
+}
+function angleDeg(){return((angleRad/D2R)%360+360)%360;}
+function clamp(a){a=a%TWO_PI;return a<0?a+TWO_PI:a;}
+function nice(v,d){if(!isFinite(v))return'—';return parseFloat(v.toFixed(d||4)).toString();}
+function radToFrac(r){
+  const nn=[[0,1],[1,6],[1,4],[1,3],[1,2],[2,3],[3,4],[5,6],[1,1],
+             [7,6],[5,4],[4,3],[3,2],[5,3],[7,4],[11,6],[2,1]];
+  for(const[n,d]of nn){
+    const val=d===1?n*Math.PI:n*Math.PI/d;
+    if(Math.abs(r-val)<1e-8){
+      if(n===0)return'0';
+      if(d===1)return n===1?'π':n+'π';
+      return(n===1?'':n)+'π/'+d;
+    }
+  }
+  return null;
+}
+
+/* ═══════════════════════════
+   LAYOUT  — vertex at center
+═══════════════════════════ */
+function getLayout(){
+  const dpr=window.devicePixelRatio||1;
+  const cw=canvas.width/dpr, ch=canvas.height/dpr;
+  const mg=Math.max(14,Math.min(cw,ch)*0.052);
+  const len=Math.max(20,Math.min(cw,ch)/2-mg);
+  return{dpr,cw,ch,cx:cw/2,cy:ch/2,len};
+}
+
+/* ═══════════════════════════
+   RESIZE
+═══════════════════════════ */
+function resize(){
+  const dpr=window.devicePixelRatio||1;
+  const W=wrap.clientWidth;
+  const ratio=W<=360?1.02:W<=480?0.94:W<=600?0.82:W<=760?0.72:0.65;
+  const H=Math.round(W*ratio);
+  wrap.style.height=H+'px';
+  canvas.width=Math.round(W*dpr);
+  canvas.height=Math.round(H*dpr);
+  draw();
+}
+
+/* ═══════════════════════════
+   DRAW — MAIN CANVAS
+═══════════════════════════ */
+function draw(){
+  const{dpr,cw,ch,cx,cy,len}=getLayout();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  ctx.scale(dpr,dpr);
+  drawGrid(cw,ch);
+  if(showProt)drawProt(cx,cy,len);
+  drawArc(cx,cy,len);
+  drawRay(ctx,cx,cy,cx+len,cy,'#4A6CF7');
+  const mx=cx+len*Math.cos(angleRad), my=cy-len*Math.sin(angleRad);
+  drawRay(ctx,cx,cy,mx,my,'#E85D75');
+  drawDot(ctx,cx,cy);
+  ctx.restore();
+}
+
+function drawGrid(W,H){
+  ctx.save();
+  ctx.fillStyle='rgba(74,108,247,0.042)';
+  const step=Math.max(W,H)*0.07;
+  for(let x=step/2;x<W;x+=step)
+    for(let y=step/2;y<H;y+=step){
+      ctx.beginPath();ctx.arc(x,y,0.9,0,TWO_PI);ctx.fill();
+    }
+  ctx.restore();
+}
+
+/* Clean text: NO shadow, NO outline, just direct fill */
+function cleanText(c,txt,x,y,col,fs,weight){
+  c.save();
+  c.font=`${weight||'400'} ${fs}px system-ui,sans-serif`;
+  c.fillStyle=col;
+  c.textAlign='center';c.textBaseline='middle';
+  c.fillText(txt,x,y);
+  c.restore();
+}
+
+function drawProt(cx,cy,len){
+  ctx.save();
+  const R=len*0.90;
+  ctx.beginPath();ctx.arc(cx,cy,R,0,TWO_PI);
+  ctx.strokeStyle='rgba(74,108,247,0.11)';ctx.lineWidth=0.8;ctx.stroke();
+  for(let d=0;d<360;d+=10){
+    const isMaj=(d%30===0);
+    const rad=d*D2R;
+    const cos=Math.cos(-rad),sin=Math.sin(-rad);
+    const outer=R, inner=R-(isMaj?8:4);
+    ctx.beginPath();
+    ctx.moveTo(cx+outer*cos,cy+outer*sin);
+    ctx.lineTo(cx+inner*cos,cy+inner*sin);
+    ctx.strokeStyle=isMaj?'rgba(74,108,247,0.42)':'rgba(74,108,247,0.16)';
+    ctx.lineWidth=isMaj?1.1:0.7;
+    ctx.stroke();
+    if(isMaj){
+      const lr=R-18;
+      const fs=Math.max(7,Math.min(10,len*0.10));
+      /* Clean fill — absolutely no shadow, no outline, no glow */
+      cleanText(ctx,d+'°',cx+lr*cos,cy+lr*sin,
+        'rgba(74,108,247,0.55)', fs, d%90===0?'600':'400');
+    }
+  }
+  ctx.restore();
+}
+
+function drawArc(cx,cy,len){
+  const deg=angleDeg();
+  const arcR=Math.min(len*0.34,len-10,78);
+  /* sector */
+  ctx.save();
+  const grd=ctx.createRadialGradient(cx,cy,0,cx,cy,arcR);
+  grd.addColorStop(0,'rgba(74,108,247,0.19)');
+  grd.addColorStop(1,'rgba(74,108,247,0.03)');
+  ctx.beginPath();ctx.moveTo(cx,cy);
+  ctx.arc(cx,cy,arcR,-angleRad,0);ctx.closePath();
+  ctx.fillStyle=grd;ctx.fill();
+  ctx.restore();
+  /* arc stroke */
+  ctx.save();
+  ctx.beginPath();ctx.arc(cx,cy,arcR,-angleRad,0);
+  ctx.strokeStyle='rgba(74,108,247,0.58)';ctx.lineWidth=1.7;ctx.lineCap='round';
+  ctx.stroke();ctx.restore();
+  /* right-angle mark */
+  if(Math.abs(deg-90)<1.8){
+    const s=Math.max(6,Math.min(12,len*0.09));
+    ctx.save();
+    ctx.strokeStyle='rgba(74,108,247,0.52)';ctx.lineWidth=1.4;ctx.lineCap='square';
+    ctx.beginPath();
+    ctx.moveTo(cx+s,cy);ctx.lineTo(cx+s,cy-s);ctx.lineTo(cx,cy-s);
+    ctx.stroke();ctx.restore();
+  }
+  /* label inside arc — clean, no outline */
+  const midA=-angleRad/2;
+  const lR=arcR*0.58;
+  const lx=cx+lR*Math.cos(midA), ly=cy+lR*Math.sin(midA);
+  const txt=(showPrec?angleDeg().toFixed(1):String(Math.round(angleDeg())))+'°';
+  const fs=Math.max(7,Math.min(12,arcR*0.20));
+  cleanText(ctx,txt,lx,ly,'rgba(74,108,247,0.88)',fs,'700');
+}
+
+function drawRay(c,x1,y1,x2,y2,color){
+  c.save();
+  c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);
+  c.strokeStyle=color;c.lineWidth=2.4;c.lineCap='round';c.stroke();
+  const a=Math.atan2(y2-y1,x2-x1),al=10,aw=0.42;
+  c.beginPath();
+  c.moveTo(x2,y2);
+  c.lineTo(x2-al*Math.cos(a-aw),y2-al*Math.sin(a-aw));
+  c.lineTo(x2-al*Math.cos(a+aw),y2-al*Math.sin(a+aw));
+  c.closePath();c.fillStyle=color;c.fill();
+  c.restore();
+}
+function drawDot(c,cx,cy){
+  c.save();
+  c.beginPath();c.arc(cx,cy,5,0,TWO_PI);c.fillStyle='#1A1D2E';c.fill();
+  c.beginPath();c.arc(cx,cy,2.2,0,TWO_PI);c.fillStyle='#fff';c.fill();
+  c.restore();
+}
+
+/* ═══════════════════════════
+   MINI CIRCLE
+═══════════════════════════ */
+function getMiniSize(){return Math.min(196,Math.max(138,wrap.clientWidth*0.40));}
+function drawMini(a){
+  const S=getMiniSize();
+  miniCan.width=S;miniCan.height=S;
+  miniCan.style.width=S+'px';miniCan.style.height=S+'px';
+  const R=S*0.35,cx=S/2,cy=S/2;
+  mCtx.clearRect(0,0,S,S);
+  /* bg */
+  mCtx.save();
+  mCtx.beginPath();mCtx.arc(cx,cy,S*0.47,0,TWO_PI);
+  mCtx.fillStyle='rgba(var(--ac-rgb),0.03)';
+  // fallback plain color
+  mCtx.fillStyle='#f2f6ff';
+  mCtx.fill();mCtx.restore();
+  /* axes */
+  mCtx.save();
+  mCtx.strokeStyle='rgba(74,108,247,0.20)';mCtx.lineWidth=0.8;
+  mCtx.beginPath();mCtx.moveTo(cx-R-8,cy);mCtx.lineTo(cx+R+8,cy);mCtx.stroke();
+  mCtx.beginPath();mCtx.moveTo(cx,cy-R-8);mCtx.lineTo(cx,cy+R+8);mCtx.stroke();
+  mCtx.restore();
+  /* unit circle */
+  mCtx.save();
+  mCtx.beginPath();mCtx.arc(cx,cy,R,0,TWO_PI);
+  mCtx.strokeStyle='rgba(74,108,247,0.26)';mCtx.lineWidth=0.9;mCtx.stroke();
+  mCtx.restore();
+  /* axis labels */
+  const axFs=Math.max(6,S*0.052);
+  [[R+4,0,'1'],[-(R+4),0,'−1'],[0,-(R+4),'i'],[0,R+6,'']].forEach(([dx,dy,lbl])=>{
+    if(!lbl)return;
+    cleanText(mCtx,lbl,cx+dx,cy+dy,'rgba(74,108,247,0.45)',axFs,'400');
+  });
+
+  if(a==null)return;
+  /* sector */
+  mCtx.save();
+  mCtx.beginPath();mCtx.moveTo(cx,cy);
+  mCtx.arc(cx,cy,R,-a,0);mCtx.closePath();
+  mCtx.fillStyle='rgba(74,108,247,0.11)';mCtx.fill();mCtx.restore();
+  /* fixed ray */
+  mCtx.save();
+  mCtx.beginPath();mCtx.moveTo(cx,cy);mCtx.lineTo(cx+R,cy);
+  mCtx.strokeStyle='#4A6CF7';mCtx.lineWidth=1.8;mCtx.stroke();mCtx.restore();
+  /* radius line */
+  const px=cx+R*Math.cos(a),py=cy-R*Math.sin(a);
+  mCtx.save();
+  mCtx.beginPath();mCtx.moveTo(cx,cy);mCtx.lineTo(px,py);
+  mCtx.strokeStyle='#E85D75';mCtx.lineWidth=1.8;mCtx.stroke();mCtx.restore();
+  /* point */
+  mCtx.save();
+  mCtx.beginPath();mCtx.arc(px,py,4,0,TWO_PI);
+  mCtx.fillStyle='#E85D75';mCtx.fill();mCtx.restore();
+  /* center */
+  mCtx.save();
+  mCtx.beginPath();mCtx.arc(cx,cy,3,0,TWO_PI);mCtx.fillStyle='#1A1D2E';mCtx.fill();
+  mCtx.beginPath();mCtx.arc(cx,cy,1.5,0,TWO_PI);mCtx.fillStyle='#fff';mCtx.fill();
+  mCtx.restore();
+  /* coordinate text — clean */
+  const deg=((a/D2R)%360+360)%360;
+  const coordX=nice(Math.cos(a),3),coordY=nice(Math.sin(a),3);
+  const lFs=Math.max(7,S*0.058);
+  cleanText(mCtx,`(${coordX}; ${coordY})`,cx,S-8,'rgba(74,108,247,0.70)',lFs,'600');
+  /* degree label inside sector */
+  if(deg>5){
+    const midA2=-a/2;
+    const lr=R*0.50;
+    const dlx=cx+lr*Math.cos(midA2),dly=cy+lr*Math.sin(midA2);
+    cleanText(mCtx,parseFloat(deg.toFixed(1))+'°',dlx,dly,'rgba(74,108,247,0.78)',lFs,'700');
+  }
+}
+
+/* ═══════════════════════════
+   UPDATE UI
+═══════════════════════════ */
+function fmt(){const d=angleDeg();return showPrec?d.toFixed(1):String(Math.round(d));}
+function updateUI(){
+  const deg=angleDeg(),info=classify(deg),txt=fmt()+'°';
+  elVal.textContent=txt;
+  elType.textContent='('+info.type+')';
+  elMath.textContent='α = '+txt;
+  elBadge.textContent=info.label;
+  elBadge.className='badge b-'+info.key;
+  if(showTrig){
+    const s=Math.sin(angleRad),c=Math.cos(angleRad);
+    const t=Math.abs(c)<1e-9?null:Math.tan(angleRad);
+    const ct=Math.abs(s)<1e-9?null:1/Math.tan(angleRad);
+    elTrig.style.display='flex';
+    elTrig.innerHTML=
+      `<span class="tv"><b>sin</b> ${nice(s,4)}</span>`+
+      `<span class="tv"><b>cos</b> ${nice(c,4)}</span>`+
+      `<span class="tv"><b>tan</b> ${t===null?'—':nice(t,4)}</span>`+
+      `<span class="tv"><b>cot</b> ${ct===null?'—':nice(ct,4)}</span>`;
+  } else {
+    elTrig.style.display='none';elTrig.innerHTML='';
+  }
+}
+
+/* ═══════════════════════════
+   POINTER
+═══════════════════════════ */
+function ptrAngle(e){
+  const rect=canvas.getBoundingClientRect();
+  const cx=rect.width/2,cy=rect.height/2;
+  let px,py;
+  if(e.touches&&e.touches.length){px=e.touches[0].clientX-rect.left;py=e.touches[0].clientY-rect.top;}
+  else{px=e.clientX-rect.left;py=e.clientY-rect.top;}
+  return Math.atan2(-(py-cy),px-cx);
+}
+function onStart(e){
+  dragging=true;
+  if(!hinted){hinted=true;elHint.classList.add('gone');}
+  e.preventDefault();
+  angleRad=clamp(ptrAngle(e));draw();updateUI();
+}
+function onMove(e){
+  if(!dragging)return;e.preventDefault();
+  angleRad=clamp(ptrAngle(e));draw();updateUI();
+}
+function onEnd(){dragging=false;}
+canvas.addEventListener('mousedown',onStart);
+window.addEventListener('mousemove',onMove);
+window.addEventListener('mouseup',onEnd);
+canvas.addEventListener('touchstart',onStart,{passive:false});
+window.addEventListener('touchmove',onMove,{passive:false});
+window.addEventListener('touchend',onEnd);
+window.addEventListener('touchcancel',onEnd);
+
+/* ═══════════════════════════
+   ANIMATE TO ANGLE
+═══════════════════════════ */
+function animateTo(targetRad,dur){
+  dur=dur||400;
+  const start=Date.now(),from=angleRad;
+  let diff=clamp(targetRad)-from;
+  if(diff>Math.PI)diff-=TWO_PI;
+  if(diff<-Math.PI)diff+=TWO_PI;
+  (function step(){
+    const t=Math.min((Date.now()-start)/dur,1);
+    const e=t<.5?2*t*t:-1+(4-2*t)*t;
+    angleRad=clamp(from+diff*e);
+    draw();updateUI();
+    if(t<1)requestAnimationFrame(step);
+  })();
+}
+
+/* ═══════════════════════════
+   QUICK BUTTONS
+═══════════════════════════ */
+document.querySelectorAll('.qa[data-deg]').forEach(btn=>{
+  btn.addEventListener('click',()=>animateTo(parseFloat(btn.dataset.deg)*D2R));
+});
+
+/* ═══════════════════════════
+   TOGGLE SWITCHES
+═══════════════════════════ */
+document.getElementById('mathToggle').addEventListener('change',function(){showMath=this.checked;elMath.classList.toggle('on',showMath);});
+document.getElementById('precToggle').addEventListener('change',function(){showPrec=this.checked;updateUI();draw();});
+document.getElementById('protToggle').addEventListener('change',function(){showProt=this.checked;draw();});
+document.getElementById('trigToggle').addEventListener('change',function(){showTrig=this.checked;updateUI();});
+
+/* ═══════════════════════════
+   PANELS
+═══════════════════════════ */
+function togglePanel(id,btn){
+  const p=document.getElementById(id);
+  const wasOpen=p.classList.contains('open');
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open'));
+  document.querySelectorAll('.hdr-btn').forEach(x=>x.classList.remove('active'));
+  if(!wasOpen){
+    p.classList.add('open');btn.classList.add('active');
+    setTimeout(()=>p.scrollIntoView({behavior:'smooth',block:'nearest'}),60);
+    if(id==='panelCalc')drawMini(calcAngle);
+  }
+}
+document.getElementById('btnFormulas').addEventListener('click',function(){togglePanel('panelFormulas',this);});
+document.getElementById('btnCalc').addEventListener('click',function(){togglePanel('panelCalc',this);});
+document.getElementById('closeFormulas').addEventListener('click',()=>{
+  document.getElementById('panelFormulas').classList.remove('open');
+  document.getElementById('btnFormulas').classList.remove('active');
+});
+document.getElementById('closeCalc').addEventListener('click',()=>{
+  document.getElementById('panelCalc').classList.remove('open');
+  document.getElementById('btnCalc').classList.remove('active');
+});
+
+/* ═══════════════════════════
+   CALCULATOR TABS
+═══════════════════════════ */
+document.querySelectorAll('.ctab').forEach(tab=>{
+  tab.addEventListener('click',function(){
+    document.querySelectorAll('.ctab').forEach(t=>t.classList.remove('on'));
+    document.querySelectorAll('.calc-section').forEach(s=>s.classList.remove('on'));
+    this.classList.add('on');
+    document.getElementById('tab-'+this.dataset.tab).classList.add('on');
+    drawMini(calcAngle);
+  });
+});
+
+/* Mode toggle inside ° ↔ рад tab */
+document.querySelectorAll('.mtab').forEach(tab=>{
+  tab.addEventListener('click',function(){
+    document.querySelectorAll('.mtab').forEach(t=>t.classList.remove('on'));
+    document.querySelectorAll('.mode-sec').forEach(s=>s.classList.remove('on'));
+    this.classList.add('on');
+    document.getElementById('m-'+this.dataset.m).classList.add('on');
+  });
+});
+
+/* ═══════════════════════════
+   CALC RESULT HELPER
+═══════════════════════════ */
+function setResult(id,html){document.getElementById(id).innerHTML=html;}
+function crLabel(t){return`<span class="cr-label">${t}</span>`;}
+function crVal(v){return`<span class="cr-val">${v}</span>`;}
+
+/* ─── Tab 1: ° → рад ─── */
+document.getElementById('c-d2r-btn').addEventListener('click',()=>{
+  const v=parseFloat(document.getElementById('c-deg').value);
+  if(isNaN(v)){setResult('c-d2r-res',crLabel('Введите число в градусах'));return;}
+  const rad=v*D2R;
+  const norm=((rad%TWO_PI)+TWO_PI)%TWO_PI;
+  const frac=radToFrac(norm);
+  calcAngle=rad;
+  setResult('c-d2r-res',
+    crLabel(v+'° в радианах:')+crVal((frac?frac+' ≈ ':'')+nice(rad,6)+' рад'));
+  drawMini(rad);
+});
+document.getElementById('c-deg').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('c-d2r-btn').click();});
+
+/* ─── Tab 1: рад → ° ─── */
+document.getElementById('c-r2d-btn').addEventListener('click',()=>{
+  const v=parseFloat(document.getElementById('c-rad').value);
+  if(isNaN(v)){setResult('c-r2d-res',crLabel('Введите число в радианах'));return;}
+  const deg=v/D2R;
+  calcAngle=v;
+  setResult('c-r2d-res',
+    crLabel(nice(v,6)+' рад в градусах:')+crVal(nice(deg,6)+'°'));
+  drawMini(v);
+});
+document.getElementById('c-rad').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('c-r2d-btn').click();});
+
+/* ─── Tab 2: arcsin/cos/tan → угол ─── */
+document.getElementById('c-inv-btn').addEventListener('click',()=>{
+  const fn=document.getElementById('c-fn').value;
+  const v=parseFloat(document.getElementById('c-val').value);
+  if(isNaN(v)){setResult('c-inv-res',crLabel('Введите значение функции'));return;}
+  let rad;
+  if(fn==='asin'){
+    if(v<-1||v>1){setResult('c-inv-res',crLabel('arcsin: область значений [−1; 1]'));return;}
+    rad=Math.asin(v);
+  } else if(fn==='acos'){
+    if(v<-1||v>1){setResult('c-inv-res',crLabel('arccos: область значений [−1; 1]'));return;}
+    rad=Math.acos(v);
+  } else {rad=Math.atan(v);}
+  const deg2=rad/D2R;
+  const normRad=((rad%TWO_PI)+TWO_PI)%TWO_PI;
+  calcAngle=normRad;
+  setResult('c-inv-res',
+    crLabel(fn+'('+v+') =')+crVal(nice(deg2,4)+'° = '+nice(rad,6)+' рад'));
+  drawMini(normRad);
+});
+document.getElementById('c-val').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('c-inv-btn').click();});
+
+/* ─── Tab 3: Угол → все значения ─── */
+function calcAngleValues(deg){
+  const rad=deg*D2R;
+  const s=Math.sin(rad), c=Math.cos(rad);
+  const t=Math.abs(c)<1e-9?null:Math.tan(rad);
+  const ct=Math.abs(s)<1e-9?null:1/Math.tan(rad);
+  const norm=((rad%TWO_PI)+TWO_PI)%TWO_PI;
+  const frac=radToFrac(norm);
+  const info=classify(((deg%360)+360)%360);
+  const quad=quadrant(((deg%360)+360)%360);
+  const px=nice(c,4), py=nice(s,4);
+
+  const rows=[
+    ['sin',nice(s,4)],['cos',nice(c,4)],
+    ['tan',t===null?'—':nice(t,4)],['cot',ct===null?'—':nice(ct,4)],
+    ['рад',(frac?frac+' ≈ ':'')+nice(rad,4)],
+    ['четверть',quad],['тип',info.label],
+    ['точка на ед. окружности','('+px+'; '+py+')'],
+  ];
+
+  let html='<div class="res-grid">';
+  rows.forEach(([k,v])=>{
+    html+=`<div class="res-row"><span class="res-key">${k}</span><span class="res-val hi">${v}</span></div>`;
+  });
+  html+='</div>';
+  return html;
+}
+
+function runA2V(){
+  const v=parseFloat(document.getElementById('c-ang').value);
+  if(isNaN(v)){setResult('c-ang-res',crLabel('Введите угол в градусах'));return;}
+  const norm=((v%360)+360)%360;
+  const rad=norm*D2R;
+  calcAngle=rad;
+  setResult('c-ang-res', crLabel(v+'°')+calcAngleValues(v));
+  drawMini(rad);
+}
+document.getElementById('c-ang-btn').addEventListener('click',runA2V);
+document.getElementById('c-ang').addEventListener('keydown',e=>{if(e.key==='Enter')runA2V();});
+/* real-time update as user types */
+document.getElementById('c-ang').addEventListener('input',()=>{
+  const v=parseFloat(document.getElementById('c-ang').value);
+  if(!isNaN(v)){
+    const norm=((v%360)+360)%360;
+    const rad=norm*D2R;
+    calcAngle=rad;
+    setResult('c-ang-res', crLabel(v+'°')+calcAngleValues(v));
+    drawMini(rad);
+  }
+});
+
+/* ═══════════════════════════
+   RESIZE
+═══════════════════════════ */
+const ro=new ResizeObserver(()=>resize());
+ro.observe(wrap);
+window.addEventListener('orientationchange',()=>setTimeout(resize,160));
+
+/* ═══════════════════════════
+   INIT
+═══════════════════════════ */
+resize();
+updateUI();
+drawMini(null);
+
+})();
+</script>
+</body>
+</html>
